@@ -7,9 +7,9 @@
 
 import { CHARGE, ECONOMY, JOBS, POPULATION_CAP, PRODUCTION_QUEUE_CAP, UNITS, WEAPONS, hostile, UnitKind, WeaponKind, Faction, JobKind, Mat } from '../data/defs.js';
 import { World, TEX_W, TEX_H } from '../terrain/world.js';
-import { NavGrid } from '../nav/nav.js';
+import { NavGrid, nearestPassable } from '../nav/nav.js';
 import { Unit, digBrush, trailClear } from './unit.js';
-import { Structure, StructureKind, type ProductionJob, checkPlacement } from './structure.js';
+import { Structure, StructureKind, isUnitProducer, type ProductionJob, checkPlacement } from './structure.js';
 
 type SoundCue = 'deposit' | 'build' | 'rifle' | 'cannon' | 'blast' | 'impact';
 type SimEvent = { type: 'message'; text: string; cue?: SoundCue } | { type: 'sound'; cue: SoundCue };
@@ -55,7 +55,7 @@ function stockpile() {
   };
 }
 
-export type FieldCommand = 'context' | 'move' | 'advance' | 'dig' | 'gather' | 'attack' | 'ground' | 'charge';
+export type FieldCommand = 'context' | 'move' | 'advance' | 'dig' | 'gather' | 'attack' | 'ground' | 'charge' | 'rally';
 
 export class Sim {
   units: Unit[] = [];
@@ -142,6 +142,61 @@ export class Sim {
     return true;
   }
 
+  rallyReason(s: Structure, faction: Faction = 'player'): string {
+    if (!this.structures.includes(s) || s.dead || !s.built || s.faction !== faction) return 'Requires an operational building';
+    if (!isUnitProducer(s)) return 'This building does not recruit units';
+    return '';
+  }
+
+  /** Set or replace a building's rally point. Coordinates are world texels. */
+  setRally(s: Structure, x: number, y: number, faction: Faction = 'player'): boolean {
+    if (this.rallyReason(s, faction)) return false;
+    const tx = Math.round(x), ty = Math.round(y);
+    if (!this.world.inBounds(tx, ty)) return false;
+    s.rally = { x: tx, y: ty };
+    if (faction === 'player') this.toast('Rally point set');
+    return true;
+  }
+
+  clearRally(s: Structure, faction: Faction = 'player'): boolean {
+    if (this.rallyReason(s, faction) || !s.rally) return false;
+    s.rally = undefined;
+    if (faction === 'player') this.toast('Rally point cleared');
+    return true;
+  }
+
+  /**
+   * Revalidate the rally at spawn time: terrain or construction may have
+   * changed since it was set. Workers dig toward soft terrain, everyone else
+   * moves to open ground. A failed rally leaves the recruit idle rather than
+   * stalling production or ordering combat units to attack rock.
+   */
+  private applyRally(unit: Unit, building: Structure): void {
+    const rally = building.rally;
+    if (!rally || building.dead || !isUnitProducer(building) || !this.world.inBounds(rally.x, rally.y)) return;
+    const { x, y } = rally;
+    const structure = this.structureAt(x, y);
+    if (structure && !structure.dead && structure.faction === unit.faction) {
+      if (unit.def.kind === 'digger' && structure === this.headquarters[unit.faction]
+        && unit.orderDeposit(this.nav, structure)) return;
+      if (unit.orderNear(this.nav, structure)) return;
+    }
+    if (unit.def.kind === 'digger') {
+      const material = this.world.matAt(x, y);
+      if (material !== Mat.AIR && material !== Mat.STEEL && material !== Mat.BEDROCK) {
+        this.startDig(unit, x, y);
+        return;
+      }
+    }
+    if (this.moveWithinFormation(unit, x, y, 0)) return;
+    const [cx, cy] = this.nav.toCell(x, y);
+    const near = nearestPassable(this.nav, cx, cy, 6);
+    if (near) {
+      const [nx, ny] = this.nav.cellCenter(near[0], near[1]);
+      this.moveWithinFormation(unit, nx, ny, 0);
+    }
+  }
+
   private updateProduction(s: Structure, dt: number): void {
     const current = s.queue[0];
     if (s.dead || !s.built || !current) return;
@@ -164,7 +219,8 @@ export class Sim {
         }
       }
       if (!exit) return;
-      this.spawn(current.kind, ...exit, s.faction);
+      const recruit = this.spawn(current.kind, ...exit, s.faction);
+      this.applyRally(recruit, s);
     }
     s.queue.shift();
     colony.produced.add(current.kind);

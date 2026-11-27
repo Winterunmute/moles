@@ -101,6 +101,13 @@ export class Unit {
     });
   }
 
+  /** Move to an accessible position adjacent to a structure. */
+  orderNear(nav: NavGrid, structure: Structure): boolean {
+    return this.orderBeside(nav, structure, path => {
+      this.order = { type: 'move', tx: structure.x, ty: structure.y, path, wp: 0 };
+    });
+  }
+
   private orderBeside(nav: NavGrid, structure: Structure, assign: (path: Array<[number, number]>) => void): boolean {
     const r = structure.cellRange();
     const start = nav.startCell(this.x, this.y, this.def.radius);

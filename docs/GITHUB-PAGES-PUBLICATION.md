@@ -41,7 +41,7 @@ Prepare, verify, commit, and publish the current MOLES browser game at <https://
 
 ## Verification before publication
 
-- `npm test`: 9 test files, 59 tests passed.
+- `npm test`: 10 test files, 67 tests passed (including the rally-point suite).
 - `npm run build`: TypeScript check and Vite production build succeeded.
 - Built output: `index.html`, CSS, JS, and `favicon.svg`; all asset URLs are relative.
 - Served `dist/` from a local `/moles/` subdirectory. HTTP checks returned 200 for the page, favicon, JS, and CSS.

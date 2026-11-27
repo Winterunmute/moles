@@ -2,7 +2,7 @@ import { JOBS, PRODUCTION_QUEUE_CAP, STRUCTURES, type JobKind, type StructureKin
 import type { Mission } from './campaign.js';
 import type { CommandPage } from './input.js';
 import type { FieldCommand, Sim } from './sim/sim.js';
-import { isProductionFacility, type ProductionJob, type Structure } from './sim/structure.js';
+import { isProductionFacility, isUnitProducer, type ProductionJob, type Structure } from './sim/structure.js';
 import type { Unit } from './sim/unit.js';
 
 type TargetOrder = Exclude<FieldCommand, 'context'>;
@@ -15,6 +15,7 @@ const FIELD_ORDERS = {
   ground: { label: 'Attack ground', hint: 'Choose where to fire.' },
   advance: { label: 'Advance', hint: 'Choose where to advance. Rifles will engage along the way.' },
   charge: { label: 'Throw charge', hint: 'Choose a target within throwing range.', shortcut: 'E' },
+  rally: { label: 'Set Rally Point', hint: 'Choose where future recruits should go. Esc to cancel.' },
 } satisfies Record<TargetOrder, { label: string; hint: string; shortcut?: string }>;
 
 const BUILD_HINTS: Record<StructureKind, string> = {
@@ -35,7 +36,8 @@ type Action =
   | { type: 'build'; kind: StructureKind }
   | { type: 'produce'; building: Structure; kind: JobKind }
   | { type: 'cancel-job'; building: Structure; job: ProductionJob }
-  | { type: 'cancel-site'; building: Structure };
+  | { type: 'cancel-site'; building: Structure }
+  | { type: 'clear-rally'; building: Structure };
 
 export interface Command {
   id: string;
@@ -67,6 +69,26 @@ interface CommandCard {
 
 function pageCommand(label: string, icon: string, page: CommandPage): Command {
   return { id: page, label, icon, action: { type: 'page', page } };
+}
+
+function rallyCommands(building: Structure | undefined, targeting: FieldCommand | null): Command[] {
+  if (!isUnitProducer(building)) return [];
+  const commands: Command[] = [{
+    id: 'rally',
+    label: FIELD_ORDERS.rally.label,
+    icon: 'rally',
+    detail: FIELD_ORDERS.rally.hint,
+    pressed: targeting === 'rally',
+    action: { type: 'target', order: 'rally' },
+  }];
+  if (building.rally) commands.push({
+    id: 'clear-rally',
+    label: 'Clear Rally Point',
+    icon: 'cancel',
+    detail: 'Future recruits return to default spawn behavior.',
+    action: { type: 'clear-rally', building },
+  });
+  return commands;
 }
 
 export function targetHint(targeting: FieldCommand | null, buildKind?: StructureKind): string {
@@ -108,11 +130,12 @@ export function commandCard({ page, sim, mission, units, building, targeting, bu
     }
 
     const workshop = building.def.kind === 'workshop';
+    const rally = rallyCommands(building, targeting);
     if (page === 'orders') {
       return {
         title: 'Structure orders',
-        status: 'Operational',
-        commands: [pageCommand(workshop ? 'Manufacture' : 'Recruit', workshop ? 'shell' : 'digger', 'production')],
+        status: building.rally ? 'Rally set' : 'Operational',
+        commands: [pageCommand(workshop ? 'Manufacture' : 'Recruit', workshop ? 'shell' : 'digger', 'production'), ...rally],
       };
     }
     const jobs = jobKinds.filter(kind => JOBS[kind].facility === building.def.kind
@@ -124,6 +147,7 @@ export function commandCard({ page, sim, mission, units, building, targeting, bu
         disabledReason: sim.productionReason(building, kind), action: { type: 'produce', building, kind },
       };
     });
+    commands.push(...rally);
     if (queue.length) commands.push(pageCommand('Cancel queued…', 'cancel', 'queue'));
     commands.push(pageCommand('Back', 'back', 'orders'));
     return { title: workshop ? 'Manufacturing' : 'Recruitment', status: `${queue.length} / ${PRODUCTION_QUEUE_CAP} queued`, commands };

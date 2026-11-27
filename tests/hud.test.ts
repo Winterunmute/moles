@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MISSIONS, MissionRun } from '../src/campaign.js';
 import { JOBS, PRODUCTION_QUEUE_CAP } from '../src/data/defs.js';
 import { selectionSummary } from '../src/hud.js';
-import { commandCard } from '../src/hud-commands.js';
+import { commandCard, targetHint } from '../src/hud-commands.js';
 import { InputController } from '../src/input.js';
 
 function fixture(index = 0) {
@@ -75,14 +75,14 @@ describe('RTS command bar', () => {
   it('opens recruitment automatically and follows mission unlocks, resources, and queue limits', () => {
     const early = fixture(1);
     early.input.selectedStructure = early.sim.structures.find(structure => structure.def.kind === 'barracks')!.id;
-    expect(early.labels()).toEqual(['Rifle Mole', 'Back']);
+    expect(early.labels()).toEqual(['Rifle Mole', 'Set Rally Point', 'Back']);
     const { sim, input, card, labels } = fixture(2);
     const barracks = sim.structures.find(structure => structure.def.kind === 'barracks' && structure.faction === 'player')!;
     input.selectedStructure = barracks.id;
     expect(input.commandPage).toBe('production');
-    expect(labels()).toEqual(['Rifle Mole', 'Sapper Mole', 'Back']);
+    expect(labels()).toEqual(['Rifle Mole', 'Sapper Mole', 'Set Rally Point', 'Back']);
     input.backFromCommands();
-    expect(labels()).toEqual(['Recruit']);
+    expect(labels()).toEqual(['Recruit', 'Set Rally Point']);
     input.showCommands('production');
     sim.minerals = 0;
     expect(card().commands.find(command => command.id === 'rifle')?.disabledReason).toBe('Insufficient minerals');
@@ -98,6 +98,38 @@ describe('RTS command bar', () => {
     expect(input.commandPage).toBe('production');
     expect(card().commands.find(command => command.id === 'rifle')?.disabledReason).toBe('');
     input.focusHQ();
-    expect(labels()).toEqual(['Digger Mole', 'Back']);
+    expect(labels()).toEqual(['Digger Mole', 'Set Rally Point', 'Back']);
+  });
+
+  it('exposes rally commands only on unit producers and routes targeting and clearing', () => {
+    const { sim, input, card, labels } = fixture(2);
+    const hq = sim.headquarters.player!;
+    const barracks = sim.structures.find(structure => structure.def.kind === 'barracks' && structure.faction === 'player')!;
+    const workshop = sim.structures.find(structure => structure.def.kind === 'workshop' && structure.faction === 'player')!;
+
+    input.selectedStructure = hq.id;
+    expect(labels()).toContain('Set Rally Point');
+    const rallyCommand = card().commands.find(command => command.id === 'rally');
+    expect(rallyCommand?.action).toEqual({ type: 'target', order: 'rally' });
+    input.target('rally');
+    expect(input.targeting).toBe('rally');
+    expect(targetHint(input.targeting)).toContain('future recruits');
+    expect(input.commandPage).toBe('production');
+
+    expect(sim.setRally(hq, 150, 160)).toBe(true);
+    expect(labels()).toContain('Clear Rally Point');
+    const clear = card().commands.find(command => command.id === 'clear-rally');
+    expect(clear?.action).toEqual({ type: 'clear-rally', building: hq });
+    input.clearRally();
+    expect(hq.rally).toBeUndefined();
+
+    input.selectedStructure = barracks.id;
+    expect(sim.setRally(barracks, 200, 150)).toBe(true);
+    expect(hq.rally).toBeUndefined();
+    expect(labels()).toContain('Clear Rally Point');
+
+    input.selectedStructure = workshop.id;
+    expect(labels()).not.toContain('Set Rally Point');
+    expect(sim.setRally(workshop, 200, 150)).toBe(false);
   });
 });

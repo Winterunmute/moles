@@ -1,12 +1,12 @@
 import type { Camera } from './render/renderer.js';
 import type { FieldCommand, Sim } from './sim/sim.js';
-import { isProductionFacility, snapStructure, STRUCTURES, type StructureKind } from './sim/structure.js';
+import { isProductionFacility, isUnitProducer, snapStructure, STRUCTURES, type StructureKind } from './sim/structure.js';
 import type { Unit } from './sim/unit.js';
 
 export interface OrderPulse {
   x: number;
   y: number;
-  type: 'move' | 'dig' | 'deposit' | 'throw' | 'attack';
+  type: 'move' | 'dig' | 'deposit' | 'throw' | 'attack' | 'rally';
   life: number;
   maxLife: number;
 }
@@ -105,9 +105,18 @@ export class InputController {
   }
 
   target(command: FieldCommand): void {
-    this.showCommands('orders');
+    // Rally targeting is launched from the production page; keep that page visible.
+    if (command !== 'rally') this.showCommands('orders');
     this.targeting = command;
     this.canvas.dataset.cursor = 'target';
+  }
+
+  clearRally(): void {
+    const building = this.building;
+    if (building && isUnitProducer(building) && this.sim.clearRally(building, building.faction)) {
+      this.cancelTargeting();
+      this.cue('order');
+    }
   }
 
   rotateBuild(): void {
@@ -203,12 +212,20 @@ export class InputController {
   private issue(x: number, y: number, command: FieldCommand): void {
     const units = this.selectedUnits();
     const structure = this.building;
-    const accepted = structure?.def.weapon
-      ? this.sim.orderCannonAttack(structure, x, y, command === 'ground' || command === 'attack' ? command : 'context')
-      : this.sim.issueOrder(units, x, y, command);
+    if (command === 'rally' && !(structure && isUnitProducer(structure))) return;
+    let accepted = false;
+    let rally = false;
+    if (structure && isUnitProducer(structure) && (command === 'rally' || command === 'context')) {
+      accepted = this.sim.setRally(structure, x, y, structure.faction);
+      rally = accepted;
+    } else if (structure?.def.weapon && command !== 'rally') {
+      accepted = this.sim.orderCannonAttack(structure, x, y, command === 'ground' || command === 'attack' ? command : 'context');
+    } else {
+      accepted = this.sim.issueOrder(units, x, y, command);
+    }
     if (!accepted) return;
     const order = units.find(u => u.order.type !== 'idle')?.order.type;
-    const type = structure?.def.weapon || command === 'ground' || order === 'attack' ? 'attack'
+    const type = rally ? 'rally' : structure?.def.weapon || command === 'ground' || order === 'attack' ? 'attack'
       : command === 'charge' ? 'throw' : order === 'dig' ? 'dig' : order === 'deposit' ? 'deposit' : 'move';
     this.orderPulses.push({ x, y, type, life: 0.48, maxLife: 0.48 });
     this.cue('order');

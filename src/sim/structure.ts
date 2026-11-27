@@ -33,10 +33,24 @@ export interface ProductionJob {
   elapsed: number;
 }
 
+/** World-space destination for recruits leaving a unit-producing building. */
+export interface RallyPoint {
+  x: number;
+  y: number;
+}
+
 const productionFacilities = new Set(Object.values(JOBS).map(job => job.facility));
+const unitProducerFacilities = new Set(Object.values(JOBS)
+  .filter(job => job.amount === undefined)
+  .map(job => job.facility));
 
 export function isProductionFacility(structure: Structure | undefined): boolean {
   return !!structure?.built && productionFacilities.has(structure.def.kind);
+}
+
+/** Rally points apply only to buildings that actually recruit units. */
+export function isUnitProducer(structure: Structure | undefined): structure is Structure {
+  return !!structure?.built && unitProducerFacilities.has(structure.def.kind);
 }
 
 export class Structure {
@@ -54,6 +68,8 @@ export class Structure {
   /** Current order for HP-bearing emplacements. */
   order: { type: 'idle' | 'attack_ground' | 'attack_unit' | 'attack_structure'; x: number; y: number; targetId?: number } = { type: 'idle', x: 0, y: 0 };
   queue: ProductionJob[] = [];
+  /** Optional, independently owned rally destination for newly produced units. */
+  rally?: RallyPoint;
   aim = 0;          // barrel angle in radians (0 = right)
   fireCooldown = 0;
   holdFire = false;

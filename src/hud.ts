@@ -257,6 +257,9 @@ export class Hud {
       case 'cancel-site':
         if (input.building === action.building) sim.cancelStructure(action.building.id);
         break;
+      case 'clear-rally':
+        if (input.building === action.building) input.clearRally();
+        break;
     }
   }
 }

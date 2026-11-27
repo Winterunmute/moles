@@ -147,7 +147,8 @@ function help(): void {
   const rows = [
     ['Left-click / drag', 'Select a unit, building or group'],
     ['Shift + select', 'Add or remove units from selection'],
-    ['Right-click', 'Move, advance, dig, return cargo or attack in context'],
+    ['Right-click', 'Move, advance, dig, return cargo, attack, or set a rally point in context'],
+    ['Rally point', 'Select a Colony HQ or Barracks, then right-click or use Set Rally Point.'],
     ['WASD / arrows', 'Pan the camera. Middle-drag also works.'],
     ['Wheel / + / −', 'Zoom. Click the survey map to pan.'],
     ['Space', 'Center on the selection or headquarters'],

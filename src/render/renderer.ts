@@ -16,7 +16,7 @@ import { Sim } from '../sim/sim.js';
 import { Unit } from '../sim/unit.js';
 import { OrderPulse } from '../input.js';
 import { clawDirection } from './sprite.js';
-import { STRUCTURES, StructureKind, PlacementCheck, Structure } from '../sim/structure.js';
+import { STRUCTURES, StructureKind, PlacementCheck, Structure, isUnitProducer } from '../sim/structure.js';
 
 export type BuildPreview = PlacementCheck & { cx: number; cy: number; horizontal: boolean; kind: StructureKind };
 
@@ -231,6 +231,7 @@ export class Renderer {
 
     if (marker) this.drawOrderPulses(ctx, [{ x: marker[0], y: marker[1], type: 'deposit', life: 0.34 + Math.sin(time * 2) * 0.12, maxLife: 0.55 }], time);
     this.drawStructures(ctx, time, selectedStructure ?? null);
+    this.drawRallyPoint(ctx, selectedStructure ?? null, time);
     if (buildPreview) this.drawPlacementGhost(ctx, buildPreview, time);
     for (const u of this.sim.units) {
       if (!u.dead && (u.faction === 'player' || this.observed(u.x, u.y))) this.drawUnit(ctx, u, sel.has(u.id), time);
@@ -445,6 +446,47 @@ export class Renderer {
     }
   }
 
+  /** Rally markers are shown only for the selected unit-producing building. */
+  private drawRallyPoint(ctx: CanvasRenderingContext2D, selectedId: number | null, time: number): void {
+    const building = this.sim.structures.find(s => s.id === selectedId && !s.dead && s.faction === 'player'
+      && isUnitProducer(s) && s.rally);
+    if (!building?.rally) return;
+    const { x, y } = building.rally;
+    if (!this.world.inBounds(Math.round(x), Math.round(y))) return;
+    if (!this.revealAll && this.world.seen[this.world.idx(Math.round(x), Math.round(y))] !== 1) return;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.7)';
+    ctx.lineWidth = 0.65;
+    ctx.setLineDash([3, 2]);
+    ctx.lineDashOffset = -time * 12;
+    ctx.beginPath();
+    ctx.moveTo(building.x, building.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - 9);
+    ctx.stroke();
+    ctx.fillStyle = '#7dffb8';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 9);
+    ctx.lineTo(x + 7 + Math.sin(time * 4) * 1.1, y - 7);
+    ctx.lineTo(x, y - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125, 255, 184, 0.8)';
+    ctx.lineWidth = 0.55;
+    ctx.beginPath();
+    ctx.arc(x, y, 3 + Math.sin(time * 5) * 0.4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   /** Render tactical order feedback pulses. */
   private drawOrderPulses(ctx: CanvasRenderingContext2D, pulses: OrderPulse[], time: number): void {
     for (const p of pulses) {
@@ -452,7 +494,7 @@ export class Renderer {
       const alpha = Math.max(0, p.life / p.maxLife);
       const rad = 1 + progress * 7;
       let col = '#8ee98e';
-      if (p.type === 'dig') col = '#ffd166';
+      if (p.type === 'dig' || p.type === 'rally') col = '#ffd166';
       else if (p.type === 'deposit') col = '#7dffb8';
       else if (p.type === 'throw' || p.type === 'attack') col = '#ff8d78';
 
