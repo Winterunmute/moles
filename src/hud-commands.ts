@@ -28,6 +28,7 @@ const BUILD_HINTS: Record<StructureKind, string> = {
 
 const BUILD_SHORTCUTS: Partial<Record<StructureKind, string>> = { steel_wall: 'F', cannon: 'C' };
 const jobKinds = Object.keys(JOBS) as JobKind[];
+const ADVANCED_JOBS = new Set<JobKind>(['sapper', 'shell', 'explosive']);
 
 type Action =
   | { type: 'target'; order: TargetOrder }
@@ -139,7 +140,7 @@ export function commandCard({ page, sim, mission, units, building, targeting, bu
       };
     }
     const jobs = jobKinds.filter(kind => JOBS[kind].facility === building.def.kind
-      && (mission.id === 'offensive' || !['sapper', 'shell', 'explosive'].includes(kind)));
+      && (mission.allTechnology || mission.id === 'offensive' || !ADVANCED_JOBS.has(kind)));
     const commands: Command[] = jobs.map(kind => {
       const job = JOBS[kind];
       return {

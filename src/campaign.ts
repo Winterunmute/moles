@@ -10,6 +10,8 @@ type Cave = readonly [number, number, number, number];
 type Spawn = readonly [UnitKind, number, number];
 type Building = readonly [StructureKind, number, number];
 
+export type GameMode = 'campaign' | 'skirmish';
+
 export interface Mission {
   id: string;
   name: string;
@@ -17,9 +19,11 @@ export interface Mission {
   briefing: string;
   debrief: string;
   seed: number;
+  mode?: GameMode;                  // defaults to campaign
+  allTechnology?: boolean;          // skirmish exposes every implemented job
   boundary: readonly [number, number, number, number];
   hq: Point;
-  enemyHq: Point;
+  enemyHq?: Point;                  // omitted in peaceful sandbox
   enemyHealth?: number;
   caves: Cave[];
   tunnels: { points: Point[]; width: number }[];
@@ -31,7 +35,9 @@ export interface Mission {
   enemyBuildings?: Building[];
   walls?: { position: Point; horizontal: boolean }[];
   supply: readonly [number, number, number];
-  enemySupply: readonly [number, number, number];
+  enemySupply?: readonly [number, number, number];
+  explosive?: number;
+  enemyExplosive?: number;
   unlocks: StructureKind[];
   hint: Point;
   rival?: RivalPlan;
@@ -141,15 +147,18 @@ export class MissionRun {
     const sim = this.sim = new Sim(world, new NavGrid(world), { x, y });
     for (const faction of ['player', 'rival'] as const) {
       const player = faction === 'player';
-      const [cx, cy] = player ? mission.hq : mission.enemyHq;
+      const origin = player ? mission.hq : mission.enemyHq;
+      if (!origin) continue;
+      const [cx, cy] = origin;
       this.startBuilding(faction, ['hq', cx, cy]);
       for (const building of (player ? mission.playerBuildings : mission.enemyBuildings) ?? []) this.startBuilding(faction, building);
       for (const [kind, ux, uy] of player ? mission.player : mission.enemy) {
         const unit = sim.spawn(kind, ux, uy, faction);
-        if (player && mission.id === 'beneath' && kind === 'digger') unit.hold = true;
+        if (player && mission.mode !== 'skirmish' && mission.id === 'beneath' && kind === 'digger') unit.hold = true;
       }
-      const [minerals, light, shell] = player ? mission.supply : mission.enemySupply;
-      Object.assign(sim.colonies[faction], { minerals, ammo: { light, shell, explosive: 0 } });
+      const [minerals, light, shell] = player ? mission.supply : mission.enemySupply ?? [0, 0, 0];
+      const explosive = player ? mission.explosive ?? 0 : mission.enemyExplosive ?? 0;
+      Object.assign(sim.colonies[faction], { minerals, ammo: { light, shell, explosive } });
     }
     for (const wall of mission.walls ?? []) {
       const p = snapStructure(...wall.position, wall.horizontal, 'steel_wall');
@@ -170,6 +179,14 @@ export class MissionRun {
     const { sim, mission } = this;
     const colony = sim.colonies.player;
     const objective: Objective[] = [];
+    if (mission.mode === 'skirmish') {
+      if (sim.headquarters.rival) objective.push({
+        label: 'Destroy the Redclaw headquarters',
+        done: !!sim.headquarters.rival.dead,
+        hint: 'Build up your colony, then open a route to the rival headquarters.',
+      });
+      return objective;
+    }
     if (mission.id === 'beneath') {
       objective.push(
         { label: `Deposit 30 minerals (${Math.min(30, colony.deposited)}/30)`, done: colony.deposited >= 30,
@@ -198,8 +215,9 @@ export class MissionRun {
     this.sim.update(dt);
     if (this.elapsed < this.evaluation) return;
     this.evaluation = this.elapsed + 0.2;
+    const objectives = this.objectives();
     if (this.sim.headquarters.player?.dead) this.state = 'defeat';
-    else if (this.objectives().every(objective => objective.done)) this.state = 'victory';
+    else if (objectives.length && objectives.every(objective => objective.done)) this.state = 'victory';
   }
 }
 

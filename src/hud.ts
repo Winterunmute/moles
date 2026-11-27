@@ -110,22 +110,27 @@ export class Hud {
     setText('shell', sim.ammo.shell);
     setText('charges', sim.ammo.explosive + sim.units.reduce((total, unit) => total + (unit.faction === 'player' ? unit.charges : 0), 0));
     setText('population', `${sim.population('player')}/${POPULATION_CAP}`);
-    byId('shell-stat').hidden = mission.id !== 'offensive';
-    byId('charge-stat').hidden = mission.id !== 'offensive';
+    const advancedAmmo = !!mission.allTechnology || mission.id === 'offensive';
+    byId('shell-stat').hidden = !advancedAmmo;
+    byId('charge-stat').hidden = !advancedAmmo;
     byId('focus-hq').toggleAttribute('disabled', !!sim.headquarters.player?.dead);
     if (time > this.noticeUntil) byId('notice').hidden = true;
 
     const objectives = run.objectives();
-    if (this.change('objectives', JSON.stringify(objectives))) {
+    if (this.change('objectives', JSON.stringify([mission.id, objectives]))) {
       const current = objectives.find(objective => !objective.done);
-      byId('objectives').replaceChildren(...objectives.map(objective => {
+      const rows = objectives.length ? objectives.map(objective => {
         const row = element('li', objective.done ? 'done' : objective === current ? 'current' : '', objective.label);
         if (objective === current) row.setAttribute('aria-current', 'step');
         if (objective.done) row.append(element('span', 'sr-only', ' (complete)'));
         return row;
-      }));
-      setText('objective-count', `${objectives.filter(objective => objective.done).length} / ${objectives.length}`);
-      setText('objective-hint', current?.hint ?? 'All objectives completed.');
+      }) : [element('li', 'current', 'Sandbox — free play')];
+      byId('objectives').replaceChildren(...rows);
+      setText('objective-count', objectives.length
+        ? `${objectives.filter(objective => objective.done).length} / ${objectives.length}` : 'Free play');
+      setText('objective-hint', objectives.length
+        ? current?.hint ?? 'All objectives completed.'
+        : 'Build and experiment. No victory or defeat conditions are active.');
     }
 
     this.renderSelection(selectionSummary(sim, units, building));

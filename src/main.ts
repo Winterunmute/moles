@@ -1,10 +1,11 @@
 import './style.css';
 import { GameAudio } from './audio.js';
-import { CampaignProgress, MISSIONS, MissionRun, type CampaignStorage } from './campaign.js';
+import { CampaignProgress, MISSIONS, MissionRun, type CampaignStorage, type Mission } from './campaign.js';
 import { Hud, byId, button, element } from './hud.js';
 import { InputController } from './input.js';
 import { paintCover } from './render/cover.js';
 import { Renderer } from './render/renderer.js';
+import { buildSkirmishMission, type SkirmishOpponent, type SkirmishOptions, type SkirmishResources } from './skirmish.js';
 
 const menu = byId('menu');
 const game = byId('game');
@@ -67,6 +68,7 @@ function refreshMenu(): void {
 function showMenu(): void {
   run = undefined;
   renderer = undefined;
+  missionIndex = -1;
   game.hidden = true;
   menu.hidden = false;
   dismiss();
@@ -84,6 +86,50 @@ function briefing(index: number): void {
   ]);
 }
 
+function setupSelect(id: string, labelText: string, options: readonly (readonly [string, string])[]): { rows: HTMLElement[]; control: HTMLSelectElement } {
+  const label = element('label', undefined, labelText);
+  label.htmlFor = id;
+  const control = element('select');
+  control.id = id;
+  for (const [value, text] of options) {
+    const option = element('option', undefined, text);
+    option.value = value;
+    control.append(option);
+  }
+  return { rows: [label, control], control };
+}
+
+function skirmishSetup(): void {
+  const opponent = setupSelect('skirmish-opponent', 'Opponent', [['none', 'None · peaceful sandbox'], ['ai', 'One AI colony']]);
+  const resources = setupSelect('skirmish-resources', 'Starting resources', [
+    ['standard', 'Standard'], ['generous', 'Generous'], ['sandbox', 'Sandbox'],
+  ]);
+  const seedLabel = element('label', undefined, 'Map seed');
+  seedLabel.htmlFor = 'skirmish-seed';
+  const seedInput = element('input');
+  seedInput.id = 'skirmish-seed';
+  seedInput.type = 'text';
+  seedInput.inputMode = 'numeric';
+  seedInput.placeholder = 'Random';
+  const setup = element('div', 'setup');
+  setup.append(...opponent.rows, ...resources.rows, seedLabel, seedInput);
+  modal('setup', 'Skirmish', 'Set up a skirmish', [
+    setup,
+    element('p', '', 'All implemented technology is unlocked. Costs, production times and ammunition use still apply. Reuse a seed to reproduce the same cavern.'),
+  ], [
+    button('Deploy', () => {
+      const value = seedInput.value.trim();
+      const parsed = value ? Number(value) : undefined;
+      startSkirmish({
+        opponent: opponent.control.value as SkirmishOpponent,
+        resources: resources.control.value as SkirmishResources,
+        seed: parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined,
+      });
+    }, 'primary'),
+    button('Back', showMenu),
+  ]);
+}
+
 function resize(): void {
   if (game.hidden) return;
   const field = byId('field');
@@ -95,10 +141,7 @@ function resize(): void {
   }
 }
 
-function startMission(index: number): void {
-  if (!progression.unlocked(index)) return;
-  missionIndex = index;
-  const mission = MISSIONS[index];
+function launch(mission: Mission): void {
   run = new MissionRun(mission);
   renderer = new Renderer(run.world, run.sim, canvas);
   const nextRenderer = renderer;
@@ -126,20 +169,39 @@ function startMission(index: number): void {
   hud.refresh(run, input, performance.now());
 }
 
+function startMission(index: number): void {
+  if (!progression.unlocked(index)) return;
+  missionIndex = index;
+  launch(MISSIONS[index]);
+}
+
+function startSkirmish(options: SkirmishOptions): void {
+  missionIndex = -1;
+  launch(buildSkirmishMission(options));
+}
+
+function isCampaignRun(): boolean {
+  return !!run && run.mission.mode !== 'skirmish';
+}
+
+function menuLabel(): string {
+  return isCampaignRun() ? 'Campaign menu' : 'Main menu';
+}
+
 function pause(): void {
   if (!run || run.state !== 'playing') return;
-  modal('pause', run.mission.sector, 'Mission paused', [], [
+  modal('pause', run.mission.sector, 'Game paused', [], [
     button('Resume', dismiss, 'primary'),
-    button('Restart mission', () => startMission(missionIndex)),
-    button('Campaign menu', showMenu),
+    button(isCampaignRun() ? 'Restart mission' : 'Restart skirmish', () => { if (run) launch(run.mission); }),
+    button(menuLabel(), showMenu),
   ]);
 }
 
-function campaignMenu(): void {
+function leaveGame(): void {
   if (!run || run.state !== 'playing') return;
-  modal('leave', run.mission.sector, 'Return to the campaign menu?', [
-    element('p', '', 'Your progress in this mission will be lost.'),
-  ], [button('Keep playing', dismiss, 'primary'), button('Leave mission', showMenu)]);
+  modal('leave', run.mission.sector, `Return to the ${menuLabel().toLowerCase()}?`, [
+    element('p', '', 'Your progress in this match will be lost.'),
+  ], [button('Keep playing', dismiss, 'primary'), button('Leave game', showMenu)]);
 }
 
 function help(): void {
@@ -180,28 +242,37 @@ function result(): void {
   if (!run) return;
   const { state, mission } = run;
   const won = state === 'victory';
-  if (won) progression.finish(missionIndex);
-  const final = won && missionIndex === MISSIONS.length - 1;
-  const content = element('p', '', won ? mission.debrief : 'The Lamplight headquarters was destroyed. Keep your diggers producing ore and position rifles where they can fire down open tunnels.');
-  const actions = [button(won ? 'Replay mission' : 'Retry mission', () => startMission(missionIndex), won ? undefined : 'primary')];
-  if (won && !final) actions.unshift(button('Next mission', () => briefing(missionIndex + 1), 'primary'));
-  actions.push(button('Campaign menu', showMenu, final ? 'primary' : undefined));
-  modal('result', mission.sector, final ? 'Campaign complete' : won ? 'Mission accomplished' : 'Mission failed', [content], actions);
+  const campaign = mission.mode !== 'skirmish';
+  if (won && campaign) progression.finish(missionIndex);
+  const final = campaign && won && missionIndex === MISSIONS.length - 1;
+  const content = element('p', '', won
+    ? campaign ? mission.debrief : 'The Redclaw headquarters has fallen. The cavern is yours.'
+    : 'The Lamplight headquarters was destroyed. Keep your diggers producing ore and position rifles where they can fire down open tunnels.');
+  const replayLabel = campaign ? won ? 'Replay mission' : 'Retry mission' : 'Play again';
+  const actions = [button(replayLabel, () => { if (run) launch(run.mission); }, won ? undefined : 'primary')];
+  if (won && campaign && !final) actions.unshift(button('Next mission', () => briefing(missionIndex + 1), 'primary'));
+  if (won && !campaign) actions.unshift(button('New skirmish', skirmishSetup, 'primary'));
+  actions.push(button(campaign ? 'Campaign menu' : 'Main menu', showMenu, final || (!campaign && won) ? 'primary' : undefined));
+  const title = campaign
+    ? final ? 'Campaign complete' : won ? 'Mission accomplished' : 'Mission failed'
+    : won ? 'Skirmish victory' : 'Skirmish defeated';
+  modal('result', mission.sector, title, [content], actions);
   audio.play(won ? 'victory' : 'defeat');
 }
 
 dialog.addEventListener('cancel', e => {
   e.preventDefault();
   if (modalKind === 'help' || modalKind === 'pause' || modalKind === 'leave') dismiss();
-  else if (modalKind === 'briefing') showMenu();
+  else if (modalKind === 'briefing' || modalKind === 'setup' || modalKind === 'result') showMenu();
 });
 document.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 document.addEventListener('keydown', () => audio.unlock(), { capture: true });
 byId('play').addEventListener('click', () => briefing(progression.completed === MISSIONS.length ? 0 : progression.completed));
+byId('skirmish').addEventListener('click', skirmishSetup);
 byId('menu-help').addEventListener('click', help);
 byId('game-help').addEventListener('click', help);
 byId('pause').addEventListener('click', pause);
-byId('game-menu').addEventListener('click', campaignMenu);
+byId('game-menu').addEventListener('click', leaveGame);
 byId('focus-hq').addEventListener('click', () => input?.focusHQ());
 byId('zoom-in').addEventListener('click', () => input?.zoom(1.2));
 byId('zoom-out').addEventListener('click', () => input?.zoom(1 / 1.2));
@@ -250,7 +321,8 @@ function frame(now: number): void {
       fpsTime += elapsed;
       if (fpsTime >= .5) { renderer.fps = Math.round(frames / fpsTime); fpsTime = frames = 0; }
     }
-    const marker = run.sim.colonies.player.deposited < 30 ? run.mission.hint : undefined;
+    const marker = run.mission.mode !== 'skirmish' && run.sim.colonies.player.deposited < 30
+      ? run.mission.hint : undefined;
     renderer.refreshTerrain();
     renderer.render(input.camera, input.selection, input.box, now / 1000, input.orderPulses, input.getBuildPlacement(), input.selectedStructure, marker);
     if (now - hudTime >= 65) {

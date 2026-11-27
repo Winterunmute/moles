@@ -301,6 +301,10 @@
   .sound-settings { display: grid; gap: 8px; margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--border); font-size: .82rem; }
   .sound-settings label { display: flex; gap: 8px; align-items: center; }
   .sound-settings input { accent-color: var(--mint); }
+  .setup { display: grid; grid-template-columns: minmax(120px, auto) 1fr; align-items: center; gap: 10px 14px; margin: 14px 0; font-size: .88rem; }
+  .setup label { color: var(--amber); }
+  .setup select, .setup input { width: 100%; padding: .45rem .55rem; color: var(--text); background: #18211c; border: 1px solid #566a5b; border-radius: 3px; }
+  .setup input::placeholder { color: #8fa094; }
 }
 @layer responsive {
   @media (max-width: 970px) {

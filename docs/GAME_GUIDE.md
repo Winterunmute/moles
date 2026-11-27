@@ -7,7 +7,7 @@ This is the authoritative gameplay reference for the currently implemented versi
 
 ## Overview
 
-MOLES is a singleplayer underground real-time strategy game inspired by *Dune II* and Worms-style destructible terrain. You lead the Lamplight Colony against Redclaw beneath the roots: explore a revealed slice of a seeded cavern, dig new routes, mine green ore, construct facilities and fortifications, manufacture ammunition, and destroy the enemy headquarters.
+MOLES is a singleplayer underground real-time strategy game inspired by *Dune II* and Worms-style destructible terrain. You lead the Lamplight Colony against Redclaw beneath the roots: explore a seeded cavern, dig new routes, mine green ore, construct facilities and fortifications, manufacture ammunition, and destroy the enemy headquarters. The game has a three-mission campaign and standalone Skirmish/Sandbox modes.
 
 The core loop is:
 
@@ -15,13 +15,13 @@ The core loop is:
 2. Return ore to the Colony HQ to bank minerals.
 3. Spend minerals on construction, recruitment, and ammunition.
 4. Use rifles, cannons, and sappers to break through terrain and enemy defenses.
-5. Complete mission objectives while keeping your own HQ alive.
+5. Complete campaign objectives, defeat the rival HQ in Skirmish, or experiment freely in Sandbox while keeping your own HQ alive.
 
 The battlefield is a destructible texel grid. Dirt and stone are excavated by diggers; mineral texels yield ore only when carefully dug by a digger. Bedrock is indestructible. Finished steel plating cannot be hand-dug and must be worn down by repeated shots, shells, or charges. Diggers stop when they are blocked by steel, bedrock, or a building.
 
 Both factions have independent mineral and ammunition stockpiles, separate production queues, population limits, and faction-owned units and structures.
 
-> **Progress:** Cleared missions unlock the next mission. Progress is stored in browser local storage under `moles-campaign-v1`. Cleared missions can be replayed.
+> **Progress:** Cleared campaign missions unlock the next mission. Progress is stored in browser local storage under `moles-campaign-v1`. Cleared missions can be replayed. Skirmish and Sandbox do not read or write that progress.
 
 ## Campaign
 
@@ -174,43 +174,80 @@ The rival uses the same economy loop as mission 2 with a stronger plan:
 
 **New compared with mission 2:** sappers with carried explosive charges, shell ammunition, player and enemy cannons, steel fortifications, and north/south bypass tunnels.
 
-## Campaign progression
+## Skirmish
 
-| Mission | Recruitable units | Constructible structures | Exposed ammunition jobs | Notable mechanics |
+Skirmish is available immediately from the main menu. It uses the same simulation, factions, AI, production, command bar and renderer as the campaign, but it is generated as its own `Mission` with `mode: 'skirmish'` and `allTechnology: true`. Campaign unlocks and saved completion state are never changed.
+
+### Setup
+
+| Option | Values | Effect |
+| --- | --- | --- |
+| Opponent | `None · peaceful sandbox` / `One AI colony` | Adds or omits the Redclaw faction, AI plan and victory objective. |
+| Starting resources | Standard / Generous / Sandbox | Sets player minerals, light rounds, shells and carried/stockpiled charges. Normal costs remain in force. |
+| Map seed | Blank or a number | Blank chooses a random seed; a number reproduces the same cavern. |
+
+Resource presets (minerals / light / shells / charges):
+
+| Preset | Player | AI opponent |
+| --- | --- | ---: |
+| Standard | 260 / 90 / 8 / 3 | 220 / 70 / 6 / 0 |
+| Generous | 600 / 180 / 24 / 10 | 360 / 110 / 12 / 0 |
+| Sandbox | 3000 / 500 / 100 / 60 | 360 / 110 / 12 / 0 |
+
+### Battlefield and starting conditions
+
+- Boundary `[24,24,616,336]`; player HQ at `[94,180]`, rival HQ at `[546,180]` when an opponent is enabled.
+- Three main approaches: a central tunnel, a northern mineral route and a southern mineral route, with dirt plugs to excavate.
+- Twelve mineral deposits, stone geology from seeded world generation, and clear chambers for both colonies.
+- Player starts with **3 Digger Moles, 2 Rifle Moles, 1 Sapper Mole**, a **Colony HQ**, **Barracks** and **Ammo Workshop**.
+- With AI enabled, Redclaw starts with **2 Digger Moles, 3 Rifle Moles**, a **Colony HQ**, **Barracks**, **Ammo Workshop** and **Cannon Emplacement**. Its AI mines, produces ammunition and rifles, and raids along the central approach after a delay.
+- With no opponent, no rival HQ, rival units, AI or objectives are created.
+
+### Technology and victory
+
+Skirmish derives its construction list from `STRUCTURES` (excluding the non-constructible HQ) and its production list from `JOBS`. Every implemented unit, structure, weapon and ammunition job is therefore exposed without a separate hand-maintained unlock list: Digger, Rifle and Sapper moles; Barracks, Ammo Workshop, Steel Wall and Cannon Emplacement; light rounds, shells and explosive charges. Costs, construction time, production time, ammunition consumption, population limits and queue limits all remain active.
+
+- **AI opponent:** destroy the Redclaw headquarters to win; losing your Colony HQ is defeat. The result screen offers replay, a fresh setup or the main menu.
+- **No opponent:** free play with no objectives, time limit or automatic victory. Your HQ can still be lost to friendly fire, but nothing is working toward that outcome.
+
+## Campaign and skirmish progression
+
+| Mode | Recruitable units | Constructible structures | Exposed ammunition jobs | Notable mechanics |
 | --- | --- | --- | --- | --- |
 | 1. Beneath the Surface | Digger, Rifle | Barracks, Steel Wall | None | Manual mining, dirt plugs, outpost assault |
 | 2. Tunnel Warfare | Digger, Rifle | Barracks, Ammo Workshop, Steel Wall | Light rounds | Rival economy, light ammunition production, timed raids |
 | 3. The Deep Offensive | Digger, Rifle, Sapper | Barracks, Ammo Workshop, Steel Wall, Cannon | Light rounds, shells, explosive charges | Cannons, steel barricade, sappers, multi-route siege |
+| Skirmish / Sandbox | Digger, Rifle, Sapper | Barracks, Ammo Workshop, Steel Wall, Cannon | Light rounds, shells, explosive charges | All implemented technology from the start; AI or peaceful sandbox; seeded map |
 
-Unit and building definitions may exist in source even when the command bar hides them. Sapper recruitment, shell production, and charge production are exposed only in mission 3.
+Unit and building definitions may exist in source even when the command bar hides them. Sapper recruitment, shell production, and charge production are exposed only in campaign mission 3, but are available from the start in Skirmish and Sandbox.
 
 ## Unit roster
 
-| Unit | Role | Cost / time | Facility | Weapon / ammo | Main abilities | Availability |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Digger Mole** | Excavation and construction | 20 minerals / 5 s | Colony HQ | None | Careful excavation, mineral gathering, automatic deposit at HQ, auto-prospecting nearby revealed seams, placing and finishing construction sites | Starts all three missions; recruitable from HQ in all missions |
-| **Rifle Mole** | Ranged infantry | 40 minerals / 8 s | Barracks | Rifle / light rounds | Move, dig-free movement through open terrain, attack units and structures, attack ground, Advance with engagement en route, auto-engage with light ammo | Starts all three missions; recruitable wherever a Barracks exists |
-| **Sapper Mole** | Demolitions | 35 minerals / 7 s | Barracks | Thrown charge / carried charges, then explosive stock | Throw charge at a point within 55 texels; cannot dig, gather, or build | Starts mission 3 only; recruitment button exposed only in mission 3 |
+| Unit | Role | Cost / time | Facility | Weapon / ammo | Main abilities | Campaign availability | Skirmish availability |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Digger Mole** | Excavation and construction | 20 minerals / 5 s | Colony HQ | None | Careful excavation, mineral gathering, automatic deposit at HQ, auto-prospecting nearby revealed seams, placing and finishing construction sites | Starts all three missions; recruitable from HQ in all missions | Starts every match; recruitable from HQ |
+| **Rifle Mole** | Ranged infantry | 40 minerals / 8 s | Barracks | Rifle / light rounds | Move through open terrain, attack units and structures, attack ground, Advance with engagement en route, auto-engage with light ammo; cannot dig or gather | Starts all three missions; recruitable wherever a Barracks exists | Starts every match; recruitable from Barracks |
+| **Sapper Mole** | Demolitions | 35 minerals / 7 s | Barracks | Thrown charge / carried charges, then explosive stock | Throw charge at a point within 55 texels; cannot dig, gather, or build | Starts mission 3 only; recruitment exposed only in mission 3 | Starts both modes; recruitable from Barracks at no extra unlock cost |
 
 Notes:
 
 - Diggers carry up to 30 ore. Each mineral texel dug yields 2 minerals. A full digger returns to the HQ automatically; right-clicking the depot also deposits early.
 - Diggers can dig toward a point through dirt, stone, and ore. They cannot dig steel or bedrock. If blocked for three seconds with no chewable progress, they stop with a warning.
 - Rifle fire consumes one light round per shot and applies slight shot erosion to terrain. It is not an efficient excavation tool.
-- Sappers start with 3 carried charges in mission 3. Carried charges are consumed before workshop-produced stock. Charges have a 1.4-second fuse and are stopped by the first solid texel or construction site they hit.
+- Sappers start with 3 carried charges in campaign mission 3 and in both Skirmish modes. Carried charges are consumed before workshop-produced stock. Charges have a 1.4-second fuse and are stopped by the first solid texel or construction site they hit.
 - All units use one shared order model: idle, move, dig, gather/deposit, attack, advance, or charge. Friendly fire from explosions affects all factions, including your own units.
 
 ## Building roster
 
 Starting structures are placed by the mission and cannot be constructed by the player. Constructible structures require a selected digger to place an approved site on revealed, clear cavern floor.
 
-| Building | Cost / time | Starting or constructible | Purpose and production | Special behavior | Availability |
-| --- | --- | --- | --- | --- | --- |
-| **Colony HQ** | 0 / 0 | Starting only for both factions | Mineral depot; recruits Digger Moles | Cannot be constructed; losing it ends the mission | Every mission |
-| **Barracks** | 55 / 7 s | Starting in missions 2–3; constructible from mission 1 | Recruits Rifle Moles and, from mission 3, Sapper Moles | HP structure; production queues are faction-owned | Constructible in all missions |
-| **Ammo Workshop** | 45 / 6 s | Starting for the player in mission 3; constructible from mission 2 | Manufactures ammunition | Exposed jobs expand by mission: light in mission 2; light, shells, charges in mission 3 | Constructible in missions 2–3 |
-| **Steel Wall** | 25 / 6 s | Constructible; enemy pre-places two in mission 3 | No production | On completion it stamps a steel plate into the terrain and the site entity disappears. It cannot be hand-dug and must be eroded by shots, shells, or charges. The site blocks navigation while under construction and is refundable on cancel. | Constructible in all missions |
-| **Cannon Emplacement** | 60 / 9 s | Enemy starts one in mission 3; player constructible in mission 3 | Fires shells at visible enemies or explicit ground targets | HP-bearing structure with range 110; consumes shell stock; can be selectively held fire; no repair | Mission 3 only |
+| Building | Cost / time | Starting or constructible | Purpose and production | Special behavior | Campaign availability | Skirmish availability |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Colony HQ** | 0 / 0 | Starting only for both factions | Mineral depot; recruits Digger Moles | Cannot be constructed; losing it ends the match | Every mission | Starting structure; rival HQ only when AI is enabled |
+| **Barracks** | 55 / 7 s | Starting in missions 2–3; constructible from mission 1 | Recruits Rifle Moles and, from mission 3, Sapper Moles | HP structure; production queues are faction-owned | Constructible in all missions; Sapper job only in mission 3 | Starting and constructible; Rifle and Sapper jobs available |
+| **Ammo Workshop** | 45 / 6 s | Starting for the player in mission 3; constructible from mission 2 | Manufactures ammunition | Exposed jobs expand by mission: light in mission 2; light, shells, charges in mission 3 | Constructible in missions 2–3 | Starting and constructible; all three jobs available |
+| **Steel Wall** | 25 / 6 s | Constructible; enemy pre-places two in mission 3 | No production | On completion it stamps a steel plate into the terrain and the site entity disappears. It cannot be hand-dug and must be eroded by shots, shells, or charges. The site blocks navigation while under construction and is refundable on cancel. | Constructible in all missions | Constructible from the start |
+| **Cannon Emplacement** | 60 / 9 s | Enemy starts one in mission 3; player constructible in mission 3 | Fires shells at visible enemies or explicit ground targets | HP-bearing structure with range 110; consumes shell stock; can be selectively held fire; no repair | Mission 3 only | Starting and constructible |
 
 Placement rules: the footprint must be inside mission bounds, on revealed AIR floor, away from the depot zone, and clear of other structures and units. The mineral cost is charged when the site is ordered and refunded if canceled before completion.
 
@@ -231,13 +268,13 @@ Careful digging accumulates effort divided by hardness. Blasts do not yield mine
 
 ### Ammunition and production
 
-| Stock type | Produced by | Job cost / output / time | Consumed by | Mission exposure |
+| Stock type | Produced by | Job cost / output / time | Consumed by | Availability |
 | --- | --- | --- | --- | --- |
-| **Light rounds** | Ammo Workshop | 12 minerals → 36 rounds / 5 s | Rifle Moles | Starts in all missions; manufacturable from mission 2 |
-| **Shells** | Ammo Workshop | 20 minerals → 8 shells / 7 s | Cannon Emplacements | Mission 3 only |
-| **Explosive charges** | Ammo Workshop | 24 minerals → 3 charges / 6 s | Sapper Moles | Mission 3 only |
+| **Light rounds** | Ammo Workshop | 12 minerals → 36 rounds / 5 s | Rifle Moles | Starts in all missions; manufacturable from mission 2 and from the start in Skirmish |
+| **Shells** | Ammo Workshop | 20 minerals → 8 shells / 7 s | Cannon Emplacements | Campaign mission 3; available from the start in Skirmish |
+| **Explosive charges** | Ammo Workshop | 24 minerals → 3 charges / 6 s | Sapper Moles | Campaign mission 3; available from the start in Skirmish |
 
-HUD totals show workshop-produced charges plus charges carried by player sappers. The shell and charge counters are hidden outside mission 3.
+HUD totals show workshop-produced charges plus charges carried by player sappers. The shell and charge counters are hidden outside campaign mission 3, but are visible whenever all technology is unlocked.
 
 ### Weapons
 
@@ -247,7 +284,7 @@ HUD totals show workshop-produced charges plus charges carried by player sappers
 | **Cannon** | Cannon Emplacement | 110 texels / 3.2 s | 10 to units, 20 to structures; 55 blast damage in radius 17 | Crater radius 15 with core 6; clears soft terrain, erodes edges, and gradually damages steel |
 | **Explosive charge** | Sapper Mole | Throw range 55, 1.4 s fuse | Up to 60 with falloff | Blast radius 13 with core 6; same crater behavior as shells; no mineral yield |
 
-Projectiles use substepped collision against terrain, structures, units, and maximum range. Explosions apply indiscriminate friendly fire. Rifle moled with no light rounds cannot fire and reports shortage periodically.
+Projectiles use substepped collision against terrain, structures, units, and maximum range. Explosions apply indiscriminate friendly fire. A Rifle Mole with no light rounds cannot fire and reports shortage periodically.
 
 **Implemented categories:** `light` rounds, shells, and explosive charges. **Not implemented:** heavy ammunition, railgun penetration, seismic sensors, per-unit ammunition inventories, and falling terrain. Those appear only as future ideas in older design documents.
 
@@ -264,6 +301,7 @@ Projectiles use substepped collision against terrain, structures, units, and max
 | `X` | Stop selected units or hold selected cannon fire |
 | `Esc` | Cancel targeting or placement, or step back one command page |
 | `H` | Open the field manual and sound settings |
+| Main menu → Skirmish | Open opponent, starting resource and seed setup |
 
 Right-click context resolution:
 
@@ -277,10 +315,10 @@ Right-click context resolution:
 | Input / UI | Action |
 | --- | --- |
 | Command bar → Build | Open the mission's construction page |
-| Build page buttons | Choose Barracks, Ammo Workshop, Steel Wall, or Cannon (subject to mission unlocks and minerals) |
+| Build page buttons | Choose Barracks, Ammo Workshop, Steel Wall, or Cannon (subject to mode unlocks and minerals) |
 | `F` | Start Steel Wall placement |
 | `R` | Rotate a steel wall while placing |
-| `C` | Start Cannon placement (mission 3) |
+| `C` | Start Cannon placement (campaign mission 3 or Skirmish) |
 | Left click while placing | Place the construction site |
 | Right click / `Esc` | Cancel targeting or placement |
 | Select HQ / Barracks / Workshop | Open its Recruit or Manufacture command page |
@@ -321,7 +359,7 @@ The field manual opened with `H` contains mute and volume controls. Audio is syn
 ## Technical information
 
 - **Stack:** TypeScript, Canvas2D, Vite 5, Vitest 2. No backend, external service, account, or runtime asset download is required.
-- **Source layout:** `src/sim` (simulation, orders, combat, AI), `src/terrain` (destructible world and generation), `src/render` (Canvas2D rendering and sprites), `src/nav` (navigation grid), `src/data/defs.ts` (balance definitions), `src/input.ts` (input), `src/hud*` (command bar and UI), `src/campaign.ts` (missions and progression).
+- **Source layout:** `src/sim` (simulation, orders, combat, AI), `src/terrain` (destructible world and generation), `src/render` (Canvas2D rendering and sprites), `src/nav` (navigation grid), `src/data/defs.ts` (balance definitions), `src/input.ts` (input), `src/hud*` (command bar and UI), `src/campaign.ts` (missions and progression), `src/skirmish.ts` (generated Skirmish/Sandbox missions).
 - **Local development**
 
   ```sh

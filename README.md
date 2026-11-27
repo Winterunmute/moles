@@ -2,7 +2,7 @@
 
 [**▶ Play MOLES in your browser**](https://winterunmute.github.io/moles/)
 
-MOLES is a classic underground real-time strategy game inspired by *Dune II* and Worms-style destructible terrain. Lead the Lamplight Colony through a three-mission singleplayer campaign: dig tunnels, mine ore, gather resources, build a base, manufacture ammunition, and fight the Redclaw Colony. It runs entirely in the browser with no backend or external service.
+MOLES is a classic underground real-time strategy game inspired by *Dune II* and Worms-style destructible terrain. Dig tunnels, mine ore, gather resources, build a base, manufacture ammunition, and fight the Redclaw Colony. It offers a three-mission singleplayer campaign plus standalone Skirmish and peaceful Sandbox modes, and runs entirely in the browser with no backend or external service.
 
 For the complete mission, unit, building, weapon, and control reference, see **[docs/GAME_GUIDE.md](docs/GAME_GUIDE.md)**.
 
@@ -16,6 +16,16 @@ For the complete mission, unit, building, weapon, and control reference, see **[
 
 Missions unlock in sequence. Progress is stored in browser local storage, and cleared missions can be replayed.
 
+## Skirmish
+
+Choose **Skirmish** on the main menu; no campaign progress is required. The compact setup offers:
+
+- **Opponent:** one AI colony, or none for a peaceful sandbox.
+- **Starting resources:** Standard, Generous, or Sandbox.
+- **Map seed:** blank for a random cavern, or a number to reproduce the same battlefield.
+
+Every implemented unit, constructible building, fortification, weapon and ammunition job is available immediately, with normal costs and production times. Against AI, destroying the rival HQ wins and losing your HQ defeats you. With no opponent, there are no objectives or time limits. Skirmish never changes campaign unlocks or saved progress.
+
 ## Content at a glance
 
 - **Units:** Digger Mole (excavation, mining, construction), Rifle Mole (light-round ranged combat), Sapper Mole (explosive charges; mission 3 only).
@@ -23,7 +33,7 @@ Missions unlock in sequence. Progress is stored in browser local storage, and cl
 - **Weapons:** rifles with light rounds, cannons with shells, and sapper explosive charges. Steel cannot be hand-dug and must be worn down by repeated shots, shells, or charges.
 - **Rally points:** Colony HQ and Barracks hold independent rally points for future recruits, set by right-click or the command bar.
 
-Availability is mission-specific: shells, explosive charges, sappers, and cannons are exposed only in mission 3. The game guide documents the exact starting conditions and unlocks for every mission.
+Campaign availability is mission-specific: shells, explosive charges, sappers, and cannons are exposed only in mission 3. Skirmish removes those restrictions. The game guide documents exact starting conditions and unlocks for every mode.
 
 ## Play locally
 
