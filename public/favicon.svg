@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MOLES favicon">
+  <rect width="64" height="64" rx="14" fill="#141816"/>
+  <path d="M8 48c7-9 12-4 18-9s9-16 18-14 10 9 12 6" fill="none" stroke="#49422e" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="43" cy="19" r="11" fill="#ffbf63" opacity=".18"/>
+  <g transform="translate(30 33)">
+    <ellipse cx="0" cy="2" rx="14" ry="8" fill="#0a080e" opacity=".45"/>
+    <path d="M-13 1h-5" stroke="#d99a94" stroke-width="2" stroke-linecap="round"/>
+    <path d="M-7-8l-5-4M-7 8l-5 4" stroke="#b5794a" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="0" cy="0" rx="15" ry="9" fill="#d98a4f"/>
+    <ellipse cx="-1" cy="-3" rx="12" ry="5" fill="#ffc896" opacity=".25"/>
+    <path d="M11-5l7 2-7 3z" fill="#e58b8b"/>
+    <circle cx="9" cy="-5" r="1.6" fill="#1a1418"/>
+    <circle cx="9" cy="4" r="1.6" fill="#1a1418"/>
+    <path d="M13-6l6-2M13 5l6 2" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/>
+    <path d="M6-11a6 6 0 0 1 12 0z" fill="#f0be3c"/>
+    <rect x="10" y="-13" width="6" height="4" rx="1" fill="#fff3bd"/>
+  </g>
+</svg>

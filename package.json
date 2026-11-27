@@ -1,0 +1,20 @@
+{
+  "name": "moles",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "MOLES — underground RTS with pixel-destructible terrain (browser, no backend)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.0"
+  }
+}

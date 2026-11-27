@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#141816">
+    <meta name="description" content="MOLES is a classic underground RTS inspired by Dune II: dig destructible tunnels, gather ore, build a colony, and fight in a three-mission campaign.">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <title>MOLES</title>
+  </head>
+  <body>
+    <main id="menu" class="menu">
+      <canvas id="cover" width="640" height="420" aria-hidden="true"></canvas>
+      <header class="menu-head"><span class="lamp"></span> Lamplight Colony</header>
+      <section class="title-block" aria-labelledby="game-title">
+        <p class="eyebrow">Underground real-time strategy</p>
+        <h1 id="game-title">MOLES</h1>
+        <p class="tagline">Dig your own front line.</p>
+        <p class="intro">Lead a colony beneath the roots. Tunnel for ore, build up your forces, and open a path into Redclaw territory.</p>
+        <div class="buttons">
+          <button id="play" class="primary">Start campaign</button>
+          <button id="menu-help">Controls</button>
+        </div>
+      </section>
+      <section class="campaign-select" aria-labelledby="campaign-title">
+        <div class="rail-label"><h2 id="campaign-title">Campaign</h2><span id="campaign-status"></span></div>
+        <div id="missions"></div>
+      </section>
+    </main>
+    <main id="game" hidden>
+      <header class="top-bar">
+        <div class="mission-heading"><span class="lamp"></span><div><span class="eyebrow" id="sector"></span><strong id="mission-name"></strong></div></div>
+        <div id="stock" class="stock" aria-label="Colony resources">
+          <div><span class="resource ore">◆</span><strong id="minerals"></strong><small>Minerals</small></div>
+          <div><span class="resource">▥</span><strong id="light"></strong><small>Light rounds</small></div>
+          <div id="shell-stat"><span class="resource">▣</span><strong id="shell"></strong><small>Shells</small></div>
+          <div id="charge-stat"><span class="resource">✦</span><strong id="charges"></strong><small>Charges</small></div>
+          <div><span class="resource pop">⬡</span><strong id="population"></strong><small>Population</small></div>
+        </div>
+        <div class="top-buttons"><button id="game-help" title="Controls (H)">Help</button><button id="pause" title="Pause mission">Pause</button><button id="game-menu">Menu</button></div>
+      </header>
+      <div id="field">
+        <canvas id="app" aria-label="Underground battlefield"></canvas>
+        <div id="field-note" class="field-note" hidden></div>
+        <div id="notice" class="notice" role="status" hidden></div>
+      </div>
+      <aside class="sidebar" aria-label="Battlefield information">
+        <section class="panel survey" aria-labelledby="map-title">
+          <div class="rail-label"><h2 id="map-title">Survey map</h2><span class="lamp"></span></div>
+          <div class="map-frame">
+            <canvas id="minimap" width="300" height="170" role="img" aria-label="Map of surveyed tunnels. Click to move the camera."></canvas>
+          </div>
+          <div class="map-key"><span>Colony</span><span>Hostile</span></div>
+          <div class="map-actions"><button id="focus-hq" title="Select and center on Colony HQ">Colony HQ</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+        </section>
+        <section class="panel objectives" aria-labelledby="objectives-title">
+          <div class="rail-label"><h2 id="objectives-title">Objectives</h2><span id="objective-count"></span></div>
+          <ul id="objectives"></ul>
+          <p id="objective-hint"></p>
+        </section>
+        <section class="panel dossier" aria-labelledby="dossier-title">
+          <div class="rail-label"><h2 id="dossier-title">Selection</h2></div>
+          <div id="selection-info"></div>
+          <div id="production-status" hidden>
+            <div class="rail-label"><h3>Production queue</h3><span id="queue-count"></span></div>
+            <ol id="queue"></ol>
+          </div>
+        </section>
+      </aside>
+      <section class="command-bar" aria-label="Selection and commands">
+        <div id="portrait" class="portrait" aria-hidden="true"></div>
+        <div id="selection" class="readout"></div>
+        <div class="command-deck">
+          <div class="rail-label"><h2 id="command-title" tabindex="-1">Orders</h2><span id="command-status"></span></div>
+          <div id="actions" class="command-grid" role="group" aria-labelledby="command-title"></div>
+        </div>
+      </section>
+    </main>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
